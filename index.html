@@ -105,9 +105,9 @@ a { color: inherit; text-decoration: none; }
 
 /* 월별 그룹 헤더 */
 .ed-month { display: flex; align-items: center; gap: 8px; margin: 24px 0 8px; font-size: 12px; font-weight: 700; color: var(--fl-text-tertiary); letter-spacing: 0.03em; }
-.ed-month:first-of-type { margin-top: 6px; }
 .ed-month__count { font-weight: 500; color: var(--fl-text-quaternary); }
 .ed-month::after { content: ""; flex: 1; height: 1px; background: var(--fl-border-subtle); }
+.ed-month:first-of-type { margin-top: 6px; }
 
 /* 호 리스트 — 밀도 높은 한 줄 행 */
 .ed-list { border: 1px solid var(--fl-border-subtle); border-radius: var(--fl-radius-lg); overflow: hidden; background: var(--fl-surface); }
@@ -196,6 +196,18 @@ const ARCHIVE = {
     "cadence": "매일(영업일)"
   },
   "editions": [
+    {
+      "date": "2026-12-07",
+      "weekday": "월",
+      "label": "Vol.05",
+      "title": "OpenAI·앤트로픽 암호 약점 공동 성명 · ChatGPT 다음 메시지 제안 · 알리바바 Qwen4 공개",
+      "topics": [
+        "AI 최신 소식",
+        "비개발자를 위한 AI 활용",
+        "요즘 화제인 AI 도구"
+      ],
+      "href": "editions/2026-12-07.html"
+    },
     {
       "date": "2026-12-04",
       "weekday": "금",
