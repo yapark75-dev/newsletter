@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>데일리 AI 뉴스레터 — 관심사별 큐레이션</title>
+<meta name="description" content="러닝 에이전트가 관심사 주제별 탭으로 큐레이션하는 개인화 AI 뉴스레터. 각 주제마다 하나의 핵심 하이라이트." />
+<!-- 시스템 다크/라이트를 페인트 전에 반영 (FOUC 방지) -->
+<script>
+(function () {
+  try {
+    var saved = localStorage.getItem("nl-theme"); // "light" | "dark" | null(=시스템)
+    if (saved) document.documentElement.dataset.nlTheme = saved;
+  } catch (e) {}
+})();
+</script>
+<style>
+@import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css");
+/* Folio Design System — 토큰 서브셋 (단일 HTML 인라인) */
+.folio, .folio * { box-sizing: border-box; }
+.folio {
+  --fl-font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont,
+    "Apple SD Gothic Neo", "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+  --fl-font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Monaco, Consolas, monospace;
+  font-family: var(--fl-font-sans);
+  font-feature-settings: "ss03", "cv11";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  --fl-radius-sm: 4px; --fl-radius: 6px; --fl-radius-md: 8px; --fl-radius-lg: 12px;
+  --fl-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --fl-dur-fast: 120ms; --fl-dur-normal: 180ms;
+
+  --fl-bg: #ffffff;
+  --fl-surface: #ffffff;
+  --fl-surface-2: #f7f6f3;
+  --fl-surface-3: #f1f0ec;
+  --fl-hover: rgba(55, 53, 47, 0.06);
+  --fl-active: rgba(55, 53, 47, 0.12);
+  --fl-text: #37352f;
+  --fl-text-secondary: #525049;
+  --fl-text-tertiary: #787774;
+  --fl-text-quaternary: #9b9a97;
+  --fl-text-link: #2d6fc5;
+  --fl-border-subtle: rgba(15, 14, 12, 0.08);
+  --fl-border: rgba(15, 14, 12, 0.13);
+  --fl-border-strong: rgba(15, 14, 12, 0.20);
+  --fl-accent: #2d6fc5;
+
+  --fl-tint-gray: #777570; --fl-tint-gray-bg: #f1f0ee;
+  --fl-tint-orange: #c46c1f; --fl-tint-orange-bg: #faebdd;
+  --fl-tint-yellow: #b58b18; --fl-tint-yellow-bg: #fbf3db;
+  --fl-tint-green: #2f8a5d; --fl-tint-green-bg: #ddedea;
+  --fl-tint-blue: #2d6dc4; --fl-tint-blue-bg: #ddebf1;
+  --fl-tint-purple: #6f4ec9; --fl-tint-purple-bg: #eae4f2;
+  --fl-tint-pink: #c34e8b; --fl-tint-pink-bg: #f4dfeb;
+  --fl-tint-red: #c84c47; --fl-tint-red-bg: #fbe4e4;
+
+  --fl-shadow-sm: 0 1px 3px rgba(15, 14, 12, 0.06), 0 1px 2px rgba(15, 14, 12, 0.04);
+  --fl-shadow-md: 0 2px 4px rgba(15, 14, 12, 0.04), 0 6px 16px rgba(15, 14, 12, 0.08);
+  color-scheme: light;
+}
+/* ---- DARK 값 (한 곳에 정의) ---- */
+.fl-dark, .folio.fl-dark {
+  --fl-bg: #191918;
+  --fl-surface: #202020;
+  --fl-surface-2: #1c1c1b;
+  --fl-surface-3: #2a2a28;
+  --fl-hover: rgba(255, 253, 248, 0.055);
+  --fl-active: rgba(255, 253, 248, 0.13);
+  --fl-text: #e9e7e2;
+  --fl-text-secondary: #c2bfb7;
+  --fl-text-tertiary: #908d85;
+  --fl-text-quaternary: #6f6b62;
+  --fl-text-link: #8aa9ff;
+  --fl-border-subtle: rgba(255, 253, 248, 0.07);
+  --fl-border: rgba(255, 253, 248, 0.12);
+  --fl-border-strong: rgba(255, 253, 248, 0.20);
+  --fl-accent: #8aa9ff;
+
+  --fl-tint-gray: #b0aca5; --fl-tint-gray-bg: rgba(155,152,145,0.16);
+  --fl-tint-orange: #e3a468; --fl-tint-orange-bg: rgba(224,124,42,0.18);
+  --fl-tint-yellow: #e0c05a; --fl-tint-yellow-bg: rgba(203,145,38,0.18);
+  --fl-tint-green: #6fc193; --fl-tint-green-bg: rgba(47,138,93,0.20);
+  --fl-tint-blue: #7aa0e8; --fl-tint-blue-bg: rgba(45,109,196,0.22);
+  --fl-tint-purple: #b39bf5; --fl-tint-purple-bg: rgba(111,78,201,0.24);
+  --fl-tint-pink: #e08fbd; --fl-tint-pink-bg: rgba(195,78,139,0.20);
+  --fl-tint-red: #e08580; --fl-tint-red-bg: rgba(200,76,71,0.20);
+  --fl-shadow-sm: 0 1px 3px rgba(0,0,0,0.4), 0 1px 2px rgba(0,0,0,0.3);
+  --fl-shadow-md: 0 2px 4px rgba(0,0,0,0.4), 0 6px 16px rgba(0,0,0,0.5);
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-nl-theme="light"]) .folio { color-scheme: dark; }
+}
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--fl-bg);
+  color: var(--fl-text);
+  font-family: var(--fl-font-sans);
+  font-size: 14px;
+  line-height: 1.6;
+  transition: background var(--fl-dur-normal), color var(--fl-dur-normal);
+}
+::selection { background: var(--fl-tint-blue-bg); color: var(--fl-text); }
+.nl-page { max-width: 740px; margin: 0 auto; padding: 28px 28px 120px; }
+.nl-icon { font-size: 58px; line-height: 1; }
+.nl-eyebrow {
+  margin-top: 18px; font-size: 12px; font-weight: 700;
+  letter-spacing: 0.04em; color: var(--fl-text-tertiary);
+  display: flex; align-items: center; gap: 8px;
+}
+.nl-eyebrow__chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 8px; border-radius: 999px;
+  background: var(--fl-tint-blue-bg); color: var(--fl-tint-blue);
+  font-size: 11px; font-weight: 600;
+}
+.nl-title {
+  font-size: 42px; font-weight: 800; line-height: 1.12;
+  letter-spacing: -0.025em; margin: 14px 0 0; word-break: keep-all;
+}
+.nl-title b { color: var(--fl-accent); font-weight: 800; }
+.nl-lead {
+  font-size: 17px; line-height: 1.65; color: var(--fl-text-secondary);
+  margin: 14px 0 0; max-width: 58ch; word-break: keep-all;
+}
+.nl-meta {
+  margin-top: 22px; display: flex; flex-wrap: wrap; gap: 6px 18px;
+  font-size: 12.5px; color: var(--fl-text-tertiary);
+  padding-bottom: 22px; border-bottom: 1px solid var(--fl-border-subtle);
+}
+.nl-meta span b { color: var(--fl-text-secondary); font-weight: 600; }
+.nl-greet {
+  display: flex; gap: 12px; align-items: flex-start;
+  margin-top: 22px; padding: 14px 16px;
+  background: var(--fl-surface-2); border: 1px solid var(--fl-border-subtle);
+  border-radius: var(--fl-radius-md);
+  font-size: 14px; line-height: 1.65; color: var(--fl-text-secondary);
+}
+.nl-greet__icon { font-size: 18px; flex-shrink: 0; line-height: 1.5; }
+.nl-greet b { color: var(--fl-text); font-weight: 700; }
+.nl-tabs {
+  position: sticky; top: 44px; z-index: 20;
+  display: flex; flex-wrap: wrap; gap: 6px;
+  margin-top: 30px; padding: 12px 0;
+  background: var(--fl-bg); border-bottom: 1px solid var(--fl-border-subtle);
+}
+.nl-tab {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-family: inherit; font-size: 13px; font-weight: 500;
+  color: var(--fl-text-secondary);
+  background: var(--fl-surface); border: 1px solid var(--fl-border);
+  border-radius: var(--fl-radius-md); padding: 7px 13px;
+  cursor: pointer; white-space: nowrap;
+  transition: background var(--fl-dur-fast), color var(--fl-dur-fast), border-color var(--fl-dur-fast);
+}
+.nl-tab:hover { background: var(--fl-hover); color: var(--fl-text); }
+.nl-tab[aria-selected="true"] {
+  background: var(--fl-text); color: var(--fl-bg);
+  border-color: var(--fl-text); font-weight: 600;
+}
+.nl-tab__dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--tc, var(--fl-text-tertiary)); flex-shrink: 0;
+}
+.nl-tab[aria-selected="true"] .nl-tab__dot { background: var(--fl-bg); opacity: 0.85; }
+@keyframes nl-fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+.nl-panel { animation: nl-fade 0.32s var(--fl-ease-out); padding-top: 28px; }
+.nl-tint-blue { --tc: var(--fl-tint-blue); --tcb: var(--fl-tint-blue-bg); }
+.nl-tint-purple { --tc: var(--fl-tint-purple); --tcb: var(--fl-tint-purple-bg); }
+.nl-tint-green { --tc: var(--fl-tint-green); --tcb: var(--fl-tint-green-bg); }
+.nl-tint-orange { --tc: var(--fl-tint-orange); --tcb: var(--fl-tint-orange-bg); }
+.nl-tint-pink { --tc: var(--fl-tint-pink); --tcb: var(--fl-tint-pink-bg); }
+.nl-panel__head { display: flex; align-items: center; gap: 10px; }
+.nl-panel__icon { font-size: 22px; line-height: 1; }
+.nl-panel__title { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; margin: 0; }
+.nl-panel__desc { margin: 8px 0 0; color: var(--fl-text-tertiary); font-size: 13.5px; }
+/* 선정 기준 (왜 이 소식인가 — 기본 접힘) */
+.nl-criteria { margin-top: 12px; border: 1px solid var(--fl-border-subtle); border-radius: var(--fl-radius-md); background: var(--fl-surface-2); padding: 0 14px; }
+.nl-criteria summary { cursor: pointer; list-style: none; padding: 10px 0; font-size: 12.5px; font-weight: 600; color: var(--fl-text-secondary); display: flex; align-items: center; gap: 6px; }
+.nl-criteria summary::-webkit-details-marker { display: none; }
+.nl-criteria summary::after { content: "▸"; margin-left: auto; color: var(--fl-text-tertiary); font-size: 11px; }
+.nl-criteria[open] summary::after { content: "▾"; }
+.nl-criteria__body { padding: 0 0 12px; font-size: 13px; line-height: 1.7; color: var(--fl-text-secondary); }
+.nl-criteria__body b { color: var(--fl-text); }
+/* 핵심 하이라이트 (주제당 1개) */
+.nl-hl {
+  margin-top: 18px; padding: 22px 24px;
+  background: var(--tcb); border: 1px solid var(--tc);
+  border-radius: var(--fl-radius-lg);
+}
+.nl-hl__kicker {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--tc); margin-bottom: 12px;
+  padding: 3px 10px; border-radius: 999px;
+  background: var(--fl-bg); border: 1px solid var(--tc);
+}
+.nl-hl__title { font-size: 23px; font-weight: 800; line-height: 1.3; letter-spacing: -0.015em; margin: 0; word-break: keep-all; color: var(--fl-text); }
+.nl-hl__summary { margin: 12px 0 0; font-size: 15px; line-height: 1.7; color: var(--fl-text-secondary); }
+.nl-empty { margin-top: 18px; padding: 22px 24px; background: var(--fl-surface-2); border: 1px dashed var(--fl-border); border-radius: var(--fl-radius-lg); color: var(--fl-text-secondary); font-size: 14px; line-height: 1.7; }
+.nl-empty b { color: var(--fl-text); }
+/* 더 읽을거리 */
+.nl-more__label {
+  margin: 30px 0 14px; font-size: 12px; font-weight: 700;
+  letter-spacing: 0.04em; color: var(--fl-text-tertiary);
+  display: flex; align-items: center; gap: 8px;
+}
+.nl-more__label::after { content: ""; flex: 1; height: 1px; background: var(--fl-border-subtle); }
+.nl-grid { display: grid; gap: 12px; }
+.nl-card {
+  background: var(--fl-surface); border: 1px solid var(--fl-border-subtle);
+  border-radius: var(--fl-radius-lg); padding: 16px 18px;
+  transition: border-color var(--fl-dur-fast), box-shadow var(--fl-dur-fast);
+}
+.nl-card:hover { border-color: var(--fl-border); box-shadow: var(--fl-shadow-sm); }
+.nl-card__meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--fl-text-tertiary); }
+.nl-card__dot { width: 3px; height: 3px; border-radius: 50%; background: var(--fl-text-quaternary); }
+.nl-card__title { font-size: 16.5px; font-weight: 700; line-height: 1.4; letter-spacing: -0.008em; margin: 9px 0 0; word-break: keep-all; }
+.nl-card__summary { margin: 8px 0 0; color: var(--fl-text-secondary); font-size: 13.5px; line-height: 1.65; }
+/* 자세히 보기 (긴 글 대응 — 기본 접힘) */
+.nl-more-btn {
+  margin-top: 9px; display: inline-flex; align-items: center; gap: 4px;
+  background: none; border: none; padding: 2px 0; cursor: pointer; font-family: inherit;
+  font-size: 13px; font-weight: 600; color: var(--tc, var(--fl-accent));
+}
+.nl-more-btn:hover .nl-more-btn__t { text-decoration: underline; }
+.nl-more-btn__chev { display: inline-block; font-size: 10px; transition: transform var(--fl-dur-fast); }
+.nl-more-btn[aria-expanded="true"] .nl-more-btn__chev { transform: rotate(180deg); }
+.nl-detail {
+  display: none; margin-top: 10px; padding: 12px 14px;
+  background: var(--fl-surface-2); border-radius: var(--fl-radius);
+  font-size: 13.5px; line-height: 1.7; color: var(--fl-text-secondary); word-break: keep-all;
+}
+.nl-detail.open { display: block; animation: nl-fade 0.25s var(--fl-ease-out); }
+.nl-detail p { margin: 0 0 8px; }
+.nl-detail p:last-child { margin: 0; }
+.nl-hl .nl-detail { background: var(--fl-bg); }
+/* 태그 */
+.nl-tag {
+  display: inline-flex; align-items: center;
+  padding: 1px 9px; height: 21px; border-radius: var(--fl-radius-sm);
+  background: var(--tcb, var(--fl-tint-gray-bg)); color: var(--tc, var(--fl-tint-gray));
+  font-size: 11.5px; font-weight: 600; white-space: nowrap;
+}
+/* "나를 위한 한 줄" — 개인화 시그니처 */
+.nl-foryou {
+  margin-top: 13px; display: flex; gap: 10px;
+  padding: 10px 13px; background: var(--fl-surface-2);
+  border-left: 3px solid var(--tc, var(--fl-accent));
+  border-radius: 0 var(--fl-radius) var(--fl-radius) 0;
+  font-size: 13px; line-height: 1.6;
+}
+.nl-foryou__label { flex-shrink: 0; font-weight: 700; color: var(--tc, var(--fl-accent)); font-size: 11px; letter-spacing: 0.03em; padding-top: 1px; }
+.nl-foryou__text { color: var(--fl-text); }
+.nl-foryou--lg { margin-top: 16px; background: var(--fl-bg); }
+/* ---- 푸터 ---- */
+.nl-footer { margin-top: 56px; padding-top: 24px; border-top: 1px solid var(--fl-border-subtle); color: var(--fl-text-tertiary); font-size: 13px; line-height: 1.7; }
+.nl-footer__brand { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.nl-footer__logo { width: 30px; height: 30px; border-radius: 8px; background: var(--fl-accent); display: flex; align-items: center; justify-content: center; color: var(--fl-bg); font-weight: 800; font-size: 14px; }
+.nl-footer__name { color: var(--fl-text); font-weight: 700; font-size: 14px; }
+.nl-footer__sub { font-size: 11.5px; }
+.nl-footer__next { margin-top: 14px; padding: 13px 16px; background: var(--fl-surface-2); border-radius: var(--fl-radius-md); color: var(--fl-text-secondary); }
+.nl-footer__disc { margin-top: 14px; font-size: 11.5px; color: var(--fl-text-quaternary); }
+/* ---- 상단 네비게이션 ---- */
+.topnav {
+  position: sticky; top: 0; z-index: 30;
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 20px;
+  background: color-mix(in srgb, var(--fl-bg) 86%, transparent);
+  -webkit-backdrop-filter: saturate(1.5) blur(8px); backdrop-filter: saturate(1.5) blur(8px);
+  border-bottom: 1px solid var(--fl-border-subtle);
+}
+.topnav__brand { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: var(--fl-text); }
+.topnav__logo { width: 24px; height: 24px; border-radius: 6px; background: var(--fl-accent); color: var(--fl-bg); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; }
+.topnav__spacer { flex: 1; }
+.topnav__link {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px;
+  border-radius: var(--fl-radius-md); font-size: 13px; font-weight: 500; color: var(--fl-text-secondary);
+  transition: background var(--fl-dur-fast), color var(--fl-dur-fast);
+}
+.topnav__link:hover { background: var(--fl-hover); color: var(--fl-text); }
+.topnav__link--active { background: var(--fl-active); color: var(--fl-text); }
+/* ---- 테마 토글 ---- */
+.nl-theme {
+  width: 34px; height: 34px; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: transparent; border: 1px solid var(--fl-border);
+  border-radius: var(--fl-radius-md); color: var(--fl-text-secondary); cursor: pointer;
+  transition: background var(--fl-dur-fast), color var(--fl-dur-fast), border-color var(--fl-dur-fast);
+}
+.nl-theme:hover { background: var(--fl-hover); color: var(--fl-text); }
+.nl-theme svg { width: 17px; height: 17px; }
+.nl-ico-sun, .nl-ico-moon { display: none; }
+body:not(.fl-dark) .nl-ico-sun { display: block; }
+body.fl-dark .nl-ico-moon { display: block; }
+/* ---- 출처 링크 ---- */
+.nl-src {
+  display: inline-flex; align-items: center; gap: 3px;
+  color: var(--fl-text-tertiary); text-decoration: none;
+  border-bottom: 1px dashed var(--fl-border); transition: color var(--fl-dur-fast), border-color var(--fl-dur-fast);
+}
+.nl-src:hover { color: var(--fl-accent); border-bottom-color: var(--fl-accent); }
+.nl-src__ext { font-size: 0.85em; opacity: 0.7; }
+.nl-hl__src {
+  margin-top: 14px; display: inline-flex; align-items: center; gap: 5px;
+  font-size: 12.5px; color: var(--fl-text-tertiary);
+}
+.nl-hl__src a { color: var(--tc, var(--fl-accent)); border-bottom: 1px dashed var(--tc, var(--fl-accent)); text-decoration: none; padding-bottom: 1px; }
+.nl-hl__src a:hover { opacity: 0.8; }
+@media (prefers-reduced-motion: reduce) {
+  .nl-panel { animation: none; }
+  body { transition: none; }
+}
+/* ---- 모바일 / 외부 접속 최적화 ---- */
+@media (max-width: 640px) {
+  .nl-page { padding: 20px 16px 96px; }
+  .topnav { padding: 8px 14px; gap: 8px; }
+  .topnav__brand-t { display: none; }
+  .topnav__link { padding: 6px 10px; }
+  .nl-icon { font-size: 48px; }
+  .nl-title { font-size: 28px; }
+  .nl-lead { font-size: 15.5px; }
+  .nl-hl { padding: 18px 18px; }
+  .nl-hl__title { font-size: 19px; }
+  .nl-hl__summary { font-size: 14px; }
+  .nl-card { padding: 15px 16px; }
+  .nl-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin-left: -16px; margin-right: -16px;
+    padding: 11px 16px;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .nl-tabs::-webkit-scrollbar { display: none; }
+  .nl-tab { scroll-snap-align: start; flex: 0 0 auto; padding: 9px 14px; }
+  .nl-theme { width: 40px; height: 40px; }
+}
+.nl-card__title, .nl-hl__title, .nl-title { overflow-wrap: anywhere; }
+</style>
+</head>
+<body class="folio">
+<!-- 상단 네비게이션 — 어느 호에서나 전체 목록으로 이동 -->
+<header class="topnav">
+<a class="topnav__brand" href="../index.html">
+<span class="topnav__logo">준</span>
+<span class="topnav__brand-t">yapark75-dev의 AI 뉴스레터</span>
+</a>
+<span class="topnav__spacer"></span>
+<a class="topnav__link topnav__link--active" href="../index.html">📰 뉴스레터</a>
+<a class="topnav__link" href="../learn/index.html">📚 깊이 읽기</a>
+<!-- 테마 토글 — 기본은 시스템 설정 따름, 클릭 시 라이트/다크 고정 -->
+<button class="nl-theme" id="themeBtn" type="button" aria-label="라이트/다크 전환" title="라이트/다크 전환">
+<svg class="nl-ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+<svg class="nl-ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+</button>
+</header>
+
+<main class="nl-page">
+<div id="header"></div>
+<nav class="nl-tabs" id="tabs" role="tablist" aria-label="관심사 주제"></nav>
+<section id="panel" role="tabpanel"></section>
+<div id="footer"></div>
+</main>
+
+<script>
+const NEWSLETTER = {
+  "meta": {
+    "icon": "🗞️",
+    "edition": "Vol.09",
+    "cadence": "일간",
+    "date": "2026년 12월 11일 (금)",
+    "curator": "러닝 에이전트 (Claude)",
+    "title": [
+      "데일리 ",
+      "AI 뉴스레터"
+    ],
+    "lead": "12월 10일(한국·현지 시각)을 중심으로 직전 24시간에 나온 AI 소식을 골랐습니다. 반도체 인재 양성 소식은 24시간 안에 확인된 것이 없어 72시간까지 범위를 넓혔습니다. 회사가 스스로 발표한 수치는 그렇게 표시했고, 원문 전체를 읽지 못한 항목은 해당 항목에 밝혀 두었습니다. 일부 탭은 검증된 소식이 부족해 더 읽을거리를 1건만 담았습니다.",
+    "greeting": "안녕하세요! 오늘은 <b>ChatGPT의 폭력 위험 대화 경고·차단·24시간 계정 정지</b>, <b>메타 AI 에이전트 ‘뮤즈’ 국내 정식 출시</b>, <b>Proton의 개인정보 보호형 코딩 에이전트 Lumo Code</b>가 각 탭의 핵심입니다. AI 최신 소식 탭에는 <b>SK하이닉스의 말레이시아 후공정 공장 결정</b>과 <b>교육부의 반도체 특성화대학 ‘선도형 전환평가’</b> 소식도 담았습니다."
+  },
+  "topics": [
+    {
+      "id": "news",
+      "label": "AI 최신 소식",
+      "icon": "📰",
+      "tint": "blue",
+      "desc": "직전 24시간의 주요 AI 소식과 SK하이닉스·반도체 인재 양성 소식. 인재 양성 소식은 24시간 안에 확인된 것이 없어 72시간까지 범위를 넓혔습니다.",
+      "criteria": "<b>①영향 범위 ②새로움·중요도 ③출처 신뢰도 ④실용성 ⑤관심사 적합도</b> 순으로 평가했습니다. 핵심은 이용자가 가장 많은 ChatGPT의 안전장치 변화이고, 더 읽을거리 2건은 요청하신 SK하이닉스 소식(24시간 이내)과 반도체 인재 양성 소식(72시간으로 확장)입니다. OpenAI 소식은 Quartz 보도와 OpenAI 게시물의 공개 요약으로 확인했으며 OpenAI 원문 전체는 읽지 못했습니다. SK하이닉스 소식은 아이뉴스24 기사 전문을, 교육부 소식은 보도자료를 전재한 프레스뉴스 기사를 확인했습니다. 주가 시황·증권사 전망 기사는 소식에서 제외했습니다.",
+      "highlight": {
+        "kicker": "오늘의 핵심",
+        "title": "ChatGPT, 폭력에 집착하는 대화에 경고·대화 종료·24시간 계정 정지 도입",
+        "summary": "OpenAI가 다른 사람에게 해를 끼칠 위험이 보이는 대화를 더 일찍 끊기 위한 새 안전장치를 ChatGPT에 넣었습니다. 폭력에 대한 관심이 지속적이고 우려스러운 수준이면 먼저 대화 중 자동 경고를 띄우고, 이어 해당 대화를 종료하며, 여러 대화에 걸쳐 계속되면 계정 이용을 24시간 멈출 수 있습니다. 정지가 끝나면 다시 로그인할 수 있지만, 정지를 부른 대화는 다시 열 수 없습니다. 뉴스 속 폭력을 묻거나 폭력을 피하는 방법을 묻는 것만으로는 대화가 끊기지 않는다고 OpenAI는 밝혔습니다.",
+        "detail": "<p>이번 장치는 온라인 안전·폭력 예방 단체 Moonshot과 함께 만들었습니다. 기존의 답변 거절과 계정 영구 비활성화 사이에 ‘중간 단계’를 둔 것으로, 가장 심각한 이용정책 위반은 여전히 계정 영구 비활성화 대상입니다. 순차 적용 과정에서 보호자 계정이 연결된 청소년의 대화가 종료되거나 계정이 정지되면 보호자에게 안전 알림이 갈 수 있습니다.</p><p>OpenAI는 미국 시각 12월 9일(수) 발표했고, 이 항목은 12월 10일 Quartz 보도를 기준으로 정리했습니다. 어느 수준부터 개입하는지 기준은 공개되지 않았습니다. 업무상 사건·사고 자료를 다루는 사람은 대화가 닫힐 수 있다는 점을 알아 두는 편이 좋습니다.</p>",
+        "source": "Quartz",
+        "url": "https://qz.com/openai-chatgpt-violence-warnings-account-pauses-121026",
+        "published": "2026-12-10",
+        "foryou": "AI 서비스를 기업·공공 고객에게 구축·운영한다면, 이런 ‘대화 차단·계정 일시정지’ 같은 안전장치가 제안서의 보안·운영 요건으로 요구될 수 있으니 우리 서비스의 대응 방식을 미리 정리해 두세요."
+      },
+      "articles": [
+        {
+          "tag": "SK하이닉스",
+          "source": "아이뉴스24",
+          "url": "https://m.inews24.com/v/2036258",
+          "time": "어제",
+          "published": "2026-12-10",
+          "title": "SK하이닉스, 말레이시아에 범용 메모리 후공정 공장 짓기로 — 중국 중심 후공정 거점 다변화",
+          "summary": "SK하이닉스가 최근 이사회에서 말레이시아에 메모리 반도체 후공정 생산시설을 구축하기로 결정했다고 반도체 업계가 전했습니다. 범용 메모리의 패키징·테스트·모듈 조립을 한 곳에서 처리하는 ‘턴키’ 거점이며, 구체적인 입지·투자 규모·가동 시점은 아직 정해지지 않았습니다. 회사는 범용 메모리 후공정의 효율을 높이고 메모리 수요·공급망 변화에 유연하게 대응하기 위한 결정이라고 설명했습니다.",
+          "detail": "<p>현재 SK하이닉스의 해외 후공정은 중국에 몰려 있어, 충칭·다롄 공장이 낸드플래시 후공정을, 우시 공장이 D램 후공정을 맡고 있습니다. 앞으로 한국과 미국 인디애나에서는 HBM 같은 첨단 패키징을 키우고, 말레이시아에서는 범용 메모리 물량을 소화하는 구조로 생산망이 바뀔 것으로 보입니다. 말레이시아 페낭에는 인텔·마이크론·대만 ASE 등 후공정 업체가 모여 있습니다.</p><p>기사에 따르면 회사는 내년 2월 용인 반도체 클러스터 1기 팹(Y1)의 첫 클린룸을 열 계획입니다. 이번 결정은 공시가 아니라 업계 전언과 회사 측 설명을 바탕으로 한 보도이며, 머니투데이 등 다른 매체도 같은 날 회사가 말레이시아 진출 확정을 인정했다고 전했습니다.</p>",
+          "foryou": "후공정 장비·자동화 설비나 인프라 구축 사업을 한다면, 말레이시아 신규 거점의 입지와 발주 일정이 나올 때를 대비해 현지 협력 네트워크를 미리 점검해 보세요."
+        },
+        {
+          "tag": "반도체 인재",
+          "source": "프레스뉴스 (교육부 보도자료)",
+          "url": "https://pressna.com/news/newsview.php?ncode=1065591062600374",
+          "time": "이틀 전",
+          "published": "2026-12-09",
+          "title": "교육부, 2027년 첨단산업 특성화대학 계획 발표 — 반도체 특성화대학 ‘선도형 전환평가’ 도입",
+          "summary": "교육부와 한국산업기술진흥원이 12월 10일 ‘2027년 첨단산업 특성화대학 재정지원’ 추진계획을 발표하고 참여 대학을 모집합니다. 2023년 선정된 반도체 특성화대학의 4년 지원이 올해로 끝남에 따라, 이들 대학을 대상으로 ‘반도체 선도형 전환평가’를 실시합니다. 전환된 대학은 그동안 쌓은 교육 기반을 바탕으로 반도체 기술 변화와 새 인력 수요에 먼저 대응하는 역할을 맡게 됩니다.",
+          "detail": "<p>함께 로봇 분야 특성화대학을 4개교 추가해 7개교로 늘리고, 항공방산 분야를 새로 만들어 3개교를 선정합니다. 신규 선정 대학은 4년간 연 약 29억 원을 지원받습니다. 세부 공고와 신청 일정은 한국산업기술진흥원(KIAT) 누리집에서 확인할 수 있습니다.</p><p>보도자료는 12월 9일 배포(10일 발표 기준)되어 24시간 범위 밖이므로 72시간까지 넓혀 실었습니다. 전환평가의 세부 기준과 지원액은 기사에서 표로 실린 부분이 확인되지 않아 담지 못했습니다.</p>",
+          "foryou": "대학과 함께 반도체 교육 인프라·실습 장비 사업을 한다면, ‘선도형’으로 전환되는 대학의 장비·교육과정 수요가 새 사업 기회가 될 수 있으니 KIAT 공고를 챙겨 보세요."
+        }
+      ]
+    },
+    {
+      "id": "everyone",
+      "label": "비개발자를 위한 AI 활용",
+      "icon": "🧭",
+      "tint": "green",
+      "desc": "코딩 지식 없이 바로 시도해볼 수 있는 소식. 오늘은 검증된 소식이 2건이라 더 읽을거리를 1건만 담았습니다.",
+      "criteria": "<b>비개발자가 오늘 바로 시도할 수 있는가</b>를 우선했고, 국내 이용 가능 여부·요금·주의점을 함께 확인했습니다. 24시간 안에 비개발자가 바로 써볼 만한 검증된 소식이 더 없어 개수를 억지로 채우지 않았습니다.",
+      "highlight": {
+        "kicker": "오늘 해볼 것",
+        "title": "메타 AI 에이전트 ‘뮤즈’ 국내 정식 출시 — 11번가·올리브영·요기요 등 9곳과 연동",
+        "summary": "메타가 쇼핑, 여행 계획, 일정 관리, 온라인 양식 작성 같은 일을 대신 해 주는 개인용 AI 에이전트 ‘뮤즈’를 12월 10일 국내에 정식 출시했습니다. 친구에게 메시지 보내듯 할 일을 말하면 스스로 계획을 세워 실행하고, 앱을 닫아도 작업을 이어갑니다. 국내 제휴사는 11번가, 무신사·29CM, CJ온스타일, CJ올리브영, G마켓, 마이리얼트립, 쏘카, 요기요, 지니뮤직입니다. 기본 기능은 무료이고 유료 구독 플랜이 따로 있습니다.",
+        "detail": "<p>① 여러 앱을 오가며 하던 검색·비교·예약을 한 번의 요청으로 맡길 수 있다는 점이 핵심입니다. 인스타그램에 저장한 맛집·카페 게시물로 나들이 계획을 짜거나, 인스타그램 DM을 확인해 답장 초안을 써 주는 기능이 특징입니다.</p><p><b>예를 들어</b> 팀 송년회를 준비한다면 ‘다음 주 금요일 저녁, 강남역 근처에서 10명 단체석이 가능한 식당 후보 3곳을 비교해서 정리해줘’라고 요청해 보세요.</p><p>② 이메일 발송·상품 구매 같은 민감한 작업은 실행 전에 이용자 승인을 받도록 설계됐고, 연결 서비스별 접근 권한과 내 데이터를 모델 개선에 쓸지 여부를 직접 설정할 수 있습니다. 회사 메일이나 업무 계정을 연결하기 전에는 사내 보안 규정을 먼저 확인하세요.</p>",
+        "source": "파이낸셜뉴스",
+        "url": "https://www.fnnews.com/news/202612101120010683",
+        "published": "2026-12-10",
+        "foryou": "개인 일정이나 출장 준비처럼 회사 정보가 들어가지 않는 일 하나를 골라 뮤즈에 맡겨 보고, 결제·발송 전 승인 단계가 어떻게 뜨는지 확인해 보세요."
+      },
+      "articles": [
+        {
+          "tag": "업무 비서",
+          "source": "Unite.AI",
+          "url": "https://www.unite.ai/anthropic-ends-claude-duet-research-preview-and-removes-waitlist/",
+          "time": "오늘",
+          "published": "2026-12-10",
+          "title": "Anthropic ‘Claude Duet’ 정식 출시 — 대기 명단 없이 유료 플랜에서 바로 사용",
+          "summary": "연결된 앱을 주기적으로 살피고 시키지 않아도 일을 먼저 시작하는 Anthropic의 에이전트 Claude Duet가 연구 미리보기를 마치고 대기 명단을 없앴습니다. Pro·Max·Ultra·Team 유료 구독자가 iOS·Android·Mac·웹에서 쓸 수 있으며, 아침 브리핑과 회의 준비, 조사 보고서·슬라이드 같은 파일 작업을 맡길 수 있습니다. 시작 전 확인 질문은 약 3분의 1 줄었다고 회사는 밝혔습니다.",
+          "detail": "<p>① 이메일·캘린더·문서를 오가며 하는 반복 업무를 줄여 줍니다. 결제·삭제·민감한 메시지 같은 중요한 행동 전에는 승인을 요청하고, 반복되는 일은 ‘상시 규칙’으로 미리 허락해 둘 수 있습니다. 이용 가능 국가는 153개국이며 유럽경제지역·영국·스위스는 제외됩니다(유료 플랜 결제 국가 기준).</p><p><b>예를 들어</b> ‘매일 아침 8시에 오늘 일정과 밤사이 온 중요한 메일을 3줄로 정리해줘’라고 아침 브리핑을 설정해 보세요.</p><p>② 추가 요금은 없지만 Claude·Claude Code와 사용 한도를 함께 쓰기 때문에, 백그라운드 작업이 주간 한도를 빨리 소진할 수 있습니다. Team 조직은 12월 17일부터 자동으로 켜지므로(일부 보안 설정 조직 제외) 관리자는 미리 사용 여부를 정해 두는 편이 좋습니다.</p>",
+          "foryou": "Claude 유료 플랜을 쓰고 있다면 아침 브리핑 하나만 켜 두고, 일주일 동안 메일·일정 확인 시간이 얼마나 줄었는지 재 보세요."
+        }
+      ]
+    },
+    {
+      "id": "tools",
+      "label": "요즘 화제인 AI 도구",
+      "icon": "🛠️",
+      "tint": "orange",
+      "desc": "새로 나온 AI 도구를 실용성과 새로움 중심으로 골랐습니다. 오늘은 검증된 소식이 2건입니다.",
+      "criteria": "<b>새로움과 실용성</b>을 우선하고 출처 신뢰도와 영향 범위를 함께 확인했습니다. 24시간 안에 새로 나온 도구 중 원문을 확인한 2건만 실었습니다. 성능·비용 수치는 출시 회사 발표 또는 외부 평가기관(Artificial Analysis) 수치이며 직접 검증한 것이 아닙니다.",
+      "highlight": {
+        "kicker": "오늘의 화제",
+        "title": "Proton, 개인정보 보호형 오픈소스 코딩 에이전트 ‘Lumo Code’와 Lumo API 공개",
+        "summary": "Proton Mail을 만든 스위스 기업 Proton이 터미널에서 동작하는 오픈소스 AI 코딩 에이전트 Lumo Code와, OpenAI 호환 방식의 Lumo API를 내놓았습니다. Lumo Code는 프로젝트 파일을 읽고 고치며 명령과 테스트를 실행하고, 모든 변경을 검토할 수 있게 보여 줍니다. 기본 모델 Lumo 2.0 Max를 쓰면 요청이 내 컴퓨터에서 암호화돼 스위스·EU 서버에서 처리되고, 모델 학습에 쓰이지 않습니다. macOS·Windows·Linux를 지원합니다.",
+        "detail": "<p>Anthropic·OpenAI 모델이나 Ollama·LM Studio 같은 로컬 모델도 연결할 수 있으며, 이 경우 해당 업체의 데이터 정책이 적용됩니다. 이메일·전화번호·카드번호·API 키 등을 자리표시자로 바꿔 보내는 ‘프라이버시 모드’, 세션 기록이 바뀌지 않았는지 검증하는 서명 기록, 오류 추적·로그를 지켜보다 수정안을 초안으로 올리는 ‘Hunting’ 모드도 갖췄습니다.</p><p>Lumo Code를 쓰려면 API 키가 필요합니다. 새 요금제는 Basic 월 9.99달러, Plus 19.99달러, Ultra 39.99달러부터이며 Ultra에는 월 50달러 API 크레딧이 포함됩니다. API 단가는 100만 토큰당 Lumo Max 입력 1.5달러·출력 5달러입니다(<b>Proton 발표 기준</b>). 외부의 독립적인 성능 평가는 아직 나오지 않았습니다.</p>",
+        "source": "Proton 공식 블로그",
+        "url": "https://proton.me/blog/lumo-code-api",
+        "published": "2026-12-10",
+        "foryou": "고객사 소스나 설계 자료를 외부 AI로 보내기 어려운 공공·보안 사업이라면, ‘데이터가 어디서 처리되는가’를 기준으로 Lumo Code 같은 선택지를 비교 목록에 올려 두세요."
+      },
+      "articles": [
+        {
+          "tag": "코딩 모델",
+          "source": "Neowin",
+          "url": "https://www.neowin.net/news/microsofts-new-mai-code-21-matches-gpt-62-astras-performance-at-a-fraction-of-the-cost/",
+          "time": "오늘",
+          "published": "2026-12-10",
+          "title": "마이크로소프트 MAI Code 2.1 — GPT-6.2 Astra급 코딩 점수를 약 10분의 1 비용으로",
+          "summary": "마이크로소프트가 지난달 MAI Code 2에 이어 자체 코딩 모델 MAI Code 2.1을 공개했습니다. 외부 평가기관 Artificial Analysis의 코딩 에이전트 지수에서 GitHub Copilot CLI 기준 53점을 받아 MAI Code 2(39점)보다 크게 올랐고, OpenAI GPT-6.2 Astra와 같은 점수입니다. 과제당 비용은 약 0.52달러로 Astra의 약 10분의 1 수준입니다.",
+          "detail": "<p>세부 항목에서는 SWE-Atlas-QnA-AA 68%로 Gemini 4 Neon과 같았지만, Terminal-Bench 4.1은 54%로 GPT-6.2 Astra(64%)보다 낮았습니다. 종합 순위는 Gemini 4 Neon, Claude Fable 5.2, Claude Opus 5.5보다 아래입니다.</p><p>비용 계산은 100만 토큰당 입력 0.5달러·출력 2.5달러인 프로모션 가격 기준입니다. 마이크로소프트는 GitHub Copilot과 Microsoft Foundry로 곧 제공한다고 했지만 구체적인 날짜는 밝히지 않았습니다.</p>",
+          "foryou": "개발 외주나 자동화 스크립트 작업이 많다면, 출시 후 같은 과제를 기존 모델과 나눠 돌려 품질 대비 비용을 비교해 보세요."
+        }
+      ]
+    }
+  ]
+};
+
+/* ============================================================================
+   렌더링
+============================================================================ */
+(function () {
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const html = (s) => s;
+  const m = NEWSLETTER.meta;
+  const topics = NEWSLETTER.topics;
+
+  document.getElementById("header").innerHTML = `
+    <div class="nl-icon">${esc(m.icon)}</div>
+    <div class="nl-eyebrow">
+      <span class="nl-eyebrow__chip">🗓️ ${esc(m.date)}</span>
+      <span>${esc(m.edition)} · ${esc(m.cadence)}</span>
+    </div>
+    <h1 class="nl-title">${esc(m.title[0])}<b>${esc(m.title[1])}</b></h1>
+    <p class="nl-lead">${esc(m.lead)}</p>
+    <div class="nl-meta">
+      <span>🤖 큐레이터 <b>${esc(m.curator)}</b></span>
+      <span>🎯 관심사 <b>${topics.length}</b>개</span>
+    </div>
+    <div class="nl-greet">
+      <span class="nl-greet__icon">👋</span>
+      <div>${m.greeting}</div>
+    </div>`;
+
+  const tabsEl = document.getElementById("tabs");
+  tabsEl.innerHTML = topics.map((t, i) => `
+    <button class="nl-tab nl-tint-${esc(t.tint)}" role="tab" id="tab-${esc(t.id)}"
+      data-i="${i}" aria-selected="${i === 0}" aria-controls="panel">
+      <span class="nl-tab__dot"></span>${esc(t.icon)} ${esc(t.label)}
+    </button>`).join("");
+
+  const panelEl = document.getElementById("panel");
+
+  const detailBlock = (d) => d
+    ? `<button class="nl-more-btn" type="button" aria-expanded="false"><span class="nl-more-btn__t">자세히 보기</span><span class="nl-more-btn__chev">▾</span></button><div class="nl-detail">${html(d)}</div>`
+    : "";
+
+  function articleCard(a) {
+    return `
+    <article class="nl-card">
+      <div class="nl-card__meta">
+        <span class="nl-tag">${esc(a.tag)}</span>
+        <span class="nl-card__dot"></span>
+        ${a.url
+          ? `<a class="nl-src" href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.source)}<span class="nl-src__ext">↗</span></a>`
+          : `<span>${esc(a.source)}</span>`}
+        ${a.time ? `<span class="nl-card__dot"></span><span>${esc(a.time)}</span>` : ""}
+        ${a.published ? `<span class="nl-card__dot"></span><span>🗓 발행 ${esc(a.published)}</span>` : ""}
+      </div>
+      <h4 class="nl-card__title">${esc(a.title)}</h4>
+      <p class="nl-card__summary">${esc(a.summary)}</p>
+      ${detailBlock(a.detail)}
+      <div class="nl-foryou">
+        <span class="nl-foryou__label">✨ 나를 위한 한 줄</span>
+        <span class="nl-foryou__text">${html(a.foryou)}</span>
+      </div>
+    </article>`;
+  }
+
+  function render(i) {
+    const t = topics[i];
+    panelEl.className = "nl-panel nl-tint-" + t.tint;
+    panelEl.setAttribute("aria-labelledby", "tab-" + t.id);
+    const head = `
+      <div class="nl-panel__head">
+        <span class="nl-panel__icon">${esc(t.icon)}</span>
+        <h3 class="nl-panel__title">${esc(t.label)}</h3>
+      </div>
+      <p class="nl-panel__desc">${esc(t.desc)}</p>
+      ${t.criteria ? `<details class="nl-criteria"><summary>ⓘ 이 소식들은 이렇게 골랐어요</summary><div class="nl-criteria__body">${html(t.criteria)}</div></details>` : ""}`;
+
+    if (!t.highlight) {
+      panelEl.innerHTML = head + `<div class="nl-empty">😶 이 탭의 기준을 충족하는 검증된 소식을 찾지 못했습니다. 개수를 채우려고 관련성이 낮은 소식을 넣지 않았습니다.</div>`;
+      return;
+    }
+
+    panelEl.innerHTML = head + `
+      <section class="nl-hl">
+        <span class="nl-hl__kicker">⭐ ${esc(t.highlight.kicker)}</span>
+        <h2 class="nl-hl__title">${esc(t.highlight.title)}</h2>
+        <p class="nl-hl__summary">${esc(t.highlight.summary)}</p>
+        ${detailBlock(t.highlight.detail)}
+        ${t.highlight.url
+          ? `<div class="nl-hl__src">🔗 출처: <a href="${esc(t.highlight.url)}" target="_blank" rel="noopener">${esc(t.highlight.source || "원문 보기")} ↗</a>${t.highlight.published ? ` · 🗓 발행 ${esc(t.highlight.published)}` : ""}</div>`
+          : ""}
+        <div class="nl-foryou nl-foryou--lg">
+          <span class="nl-foryou__label">✨ 나를 위한 한 줄</span>
+          <span class="nl-foryou__text">${html(t.highlight.foryou)}</span>
+        </div>
+      </section>
+      ${t.articles && t.articles.length ? `<div class="nl-more__label">더 읽을거리</div><div class="nl-grid">${t.articles.map(articleCard).join("")}</div>` : ""}`;
+  }
+
+  tabsEl.addEventListener("click", (e) => {
+    const btn = e.target.closest(".nl-tab");
+    if (!btn) return;
+    const i = +btn.dataset.i;
+    tabsEl.querySelectorAll(".nl-tab").forEach((b) => b.setAttribute("aria-selected", String(+b.dataset.i === i)));
+    render(i);
+  });
+
+  render(0);
+
+  panelEl.addEventListener("click", (e) => {
+    const b = e.target.closest(".nl-more-btn");
+    if (!b) return;
+    const open = b.getAttribute("aria-expanded") === "true";
+    b.setAttribute("aria-expanded", String(!open));
+    const d = b.nextElementSibling;
+    if (d && d.classList.contains("nl-detail")) d.classList.toggle("open", !open);
+    const t = b.querySelector(".nl-more-btn__t");
+    if (t) t.textContent = open ? "자세히 보기" : "접기";
+  });
+
+  document.getElementById("footer").innerHTML = `
+    <footer class="nl-footer">
+      <div class="nl-footer__brand">
+        <div class="nl-footer__logo">준</div>
+        <div>
+          <div class="nl-footer__name">${esc(m.title[0])}${esc(m.title[1])}</div>
+          <div class="nl-footer__sub">러닝 에이전트가 ${esc(m.cadence)} 큐레이션 · Folio 디자인 시스템 기반</div>
+        </div>
+      </div>
+      <p>관심사를 바꾸고 싶다면 에이전트에게 한 줄이면 됩니다 — "이번 주는 OO 주제도 탭으로 넣어줘."</p>
+      <p class="nl-footer__disc">※ 모든 소식은 원문을 확인한 출처·링크를 담았습니다. 확인하지 못한 내용은 넣지 않았고, 소식이 부족한 탭은 억지로 채우지 않았습니다. · 디자인: Folio (claude.ai/design) · 단일 HTML, 외부 의존성 없음(폰트 CDN 제외).</p>
+    </footer>`;
+})();
+
+/* ============================================================================
+   테마 — 시스템 자동 반영(기본) + 명시적 라이트/다크 오버라이드
+============================================================================ */
+(function () {
+  const root = document.documentElement;
+  const body = document.body;
+  const btn = document.getElementById("themeBtn");
+  const mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+  function saved() { try { return localStorage.getItem("nl-theme"); } catch (e) { return null; } }
+  function systemDark() { return mq ? mq.matches : false; }
+  function resolvedDark() {
+    const s = saved();
+    if (s === "dark") return true;
+    if (s === "light") return false;
+    return systemDark();
+  }
+  function apply() { body.classList.toggle("fl-dark", resolvedDark()); }
+  btn.addEventListener("click", () => {
+    const next = resolvedDark() ? "light" : "dark";
+    try { localStorage.setItem("nl-theme", next); } catch (e) {}
+    root.dataset.nlTheme = next;
+    apply();
+  });
+  if (mq) mq.addEventListener("change", () => { if (!saved()) apply(); });
+  apply();
+})();
+</script>
+</body>
+</html>
